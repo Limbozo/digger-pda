@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>КПК — ДИГГЕР-СЕТЬ v0.4</title>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --term-g: #4ade80;
+            --term-dim: #166534;
+            --term-bg: #050505;
+            --term-bg2: #0a0a0a;
+            --term-red: #ef4444;
+            --term-amber: #f59e0b;
+            --txt-mut: #6b7280;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: 'Share Tech Mono', monospace;
+            background-color: var(--term-bg);
+            color: var(--term-g);
+            min-height: 100vh;
+            overflow-x: hidden;
+            text-transform: uppercase;
+            display: flex;
+            flex-direction: column;
+        }
+
+        body::before {
+            content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+            background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.1) 2px, rgba(0,0,0,0.1) 4px);
+        }
+
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: var(--term-bg); }
+        ::-webkit-scrollbar-thumb { background: var(--term-dim); }
+
+        button, input, select, textarea {
+            font-family: inherit; text-transform: inherit;
+            background: var(--term-bg2); border: 1px solid var(--term-dim); color: var(--term-g);
+            padding: 8px; outline: none; transition: all 0.2s;
+        }
+        button { cursor: pointer; font-weight: bold; }
+        button:hover { background: var(--term-dim); color: #000; }
+        input:focus, textarea:focus { border-color: var(--term-g); }
+        
+        .btn-red { border-color: #7f1d1d; color: var(--term-red); }
+        .btn-red:hover { background: #7f1d1d; color: #fff; }
+        .btn-amber { border-color: #b45309; color: var(--term-amber); }
+        .btn-amber:hover { background: #b45309; color: #fff; }
+
+        .screen { display: none; flex: 1; flex-direction: column; }
+        .screen.active { display: flex; }
+
+        /* --- АВТОРИЗАЦИЯ --- */
+        #screen-auth { align-items: center; justify-content: center; padding: 20px; }
+        .auth-box { width: 100%; max-width: 600px; border: 2px solid var(--term-dim); background: var(--term-bg2); padding: 20px; }
+        .auth-title { font-size: 18px; border-bottom: 1px solid var(--term-dim); padding-bottom: 10px; margin-bottom: 20px; text-align: center; }
+        .auth-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+        .auth-field label { display: block; font-size: 10px; color: var(--txt-mut); margin-bottom: 4px; }
+        .auth-field input, .auth-field select { width: 100%; }
+        .auth-checkbox { display: flex; gap: 10px; align-items: center; border: 1px solid var(--term-red); padding: 10px; font-size: 11px; margin-bottom: 20px; color: var(--term-red); background: rgba(239, 68, 68, 0.05); }
+
+        .avatar-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; max-height: 250px; overflow-y: auto; margin-bottom: 20px; border: 1px solid var(--term-dim); padding: 5px; }
+        .avatar-opt input { display: none; }
+        .avatar-opt img { width: 100%; height: 60px; object-fit: cover; border: 1px solid transparent; cursor: pointer; filter: grayscale(100%) sepia(100%) hue-rotate(70deg) saturate(200%) contrast(1.5); opacity: 0.5; }
+        .avatar-opt input:checked + img { border-color: var(--term-g); opacity: 1; box-shadow: 0 0 10px rgba(74, 222, 128, 0.3); }
+
+        /* --- ПДА ИНТЕРФЕЙС --- */
+        header { border-bottom: 2px solid var(--term-dim); padding: 10px 20px; display: flex; justify-content: space-between; background: var(--term-bg2); }
+        .pda-grid { display: flex; flex: 1; overflow: hidden; }
+        
+        /* Левая панель (узкая) */
+        .sidebar { width: 220px; border-right: 2px solid var(--term-dim); display: flex; flex-direction: column; background: var(--term-bg2); }
+        .sidebar-sec { border-bottom: 1px solid var(--term-dim); padding: 15px; }
+        .st { font-size: 10px; color: var(--txt-mut); margin-bottom: 10px; }
+        .prof-flex { display: flex; gap: 10px; align-items: center; }
+        .prof-flex img { width: 50px; height: 50px; border: 1px solid var(--term-dim); filter: grayscale(100%) sepia(100%) hue-rotate(70deg) saturate(200%) contrast(1.5); }
+        .stat-line { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 5px; border-bottom: 1px dotted #166534; padding-bottom: 2px; }
+
+        /* Правая панель (основная) */
+        .content-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--term-bg); }
+        .tabs { display: flex; border-bottom: 2px solid var(--term-dim); background: var(--term-bg2); flex-wrap: wrap; }
+        .tab-btn { flex: 1; border: none; border-right: 1px solid var(--term-dim); background: transparent; padding: 12px 10px; font-size: 12px; white-space: nowrap; }
+        .tab-btn.active { background: var(--term-dim); color: #000; }
+        
+        .admin-only { display: none !important; }
+        body.is-admin .admin-only { display: block !important; }
+
+        .tab-content { display: none; flex: 1; overflow: hidden; flex-direction: column; }
+        .tab-content.active { display: flex; }
+
+        /* КАРТА */
+        .map-wrapper { flex: 1; display: flex; justify-content: center; align-items: center; background: #020402; overflow: hidden; padding: 10px; }
+        .map-container { 
+            position: relative; 
+            width: 100%; 
+            max-width: 85vh; /* Делаем карту строго квадратной, чтобы сетка X/Y не искажалась */
+            aspect-ratio: 1 / 1; 
+            background-color: #050a05;
+            background-size: 100% 100%;
+            border: 2px solid var(--term-dim); 
+            box-shadow: 0 0 20px rgba(22, 101, 52, 0.1);
+            cursor: crosshair;
+        }
+        .map-grid-bg { position: absolute; inset: 0; background-image: linear-gradient(rgba(74,222,128,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(74,222,128,0.1) 1px, transparent 1px); background-size: 10% 10%; pointer-events: none; }
+        
+        .map-marker { position: absolute; transform: translate(-50%, -50%); pointer-events: none; z-index: 10; }
+        .marker-dot { width: 14px; height: 14px; border: 2px solid var(--term-amber); background: #000; border-radius: 50%; box-shadow: 0 0 8px var(--term-amber); }
+        .marker-dot.admin { border-color: #c084fc; box-shadow: 0 0 8px #c084fc; }
+        .marker-label { position: absolute; top: -18px; left: 15px; font-size: 11px; background: rgba(0,0,0,0.8); padding: 2px 6px; border: 1px solid var(--term-dim); white-space: nowrap; color: #fff; }
+
+        /* Списки */
+        .scroll-area { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+        .card { border: 1px solid var(--term-dim); background: rgba(22, 101, 52, 0.05); padding: 15px; }
+        .card-title { font-size: 16px; font-weight: bold; margin-bottom: 5px; color: #fff; }
+        .card-desc { font-size: 12px; color: var(--txt-mut); margin-bottom: 15px; text-transform: none; line-height: 1.4; }
+        .card-footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px dashed var(--term-dim); padding-top: 10px; }
+        
+        .user-row { display: flex; gap: 15px; border: 1px solid var(--term-dim); padding: 10px; background: var(--term-bg2); align-items: center; }
+        .user-row img { width: 50px; height: 50px; border: 1px solid var(--term-dim); filter: grayscale(100%); }
+
+        /* Модальные окна */
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1000; align-items: center; justify-content: center; padding: 20px; }
+        .modal.open { display: flex; }
+        .modal-box { border: 1px solid var(--term-dim); background: var(--term-bg2); padding: 25px; max-width: 500px; width: 100%; box-shadow: 0 0 30px rgba(0,0,0,0.8); }
+
+        .toast { position: fixed; bottom: 20px; right: 20px; border: 1px solid var(--term-g); background: var(--term-bg2); padding: 12px 24px; transform: translateX(150%); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); z-index: 2000; font-weight: bold; box-shadow: 0 0 15px rgba(74, 222, 128, 0.2); }
+        .toast.show { transform: translateX(0); }
+        .toast.error { border-color: var(--term-red); color: var(--term-red); box-shadow: 0 0 15px rgba(239, 68, 68, 0.2); }
+    </style>
+</head>
+<body>
+
+<div id="screen-auth" class="screen active">
+    <div class="auth-box">
+        <div class="auth-title">СИСТЕМА ИДЕНТИФИКАЦИИ ДИГГЕРОВ</div>
+        
+        <div id="step-1">
+            <div class="auth-grid">
+                <div class="auth-field"><label>ПОЗЫВНОЙ</label><input id="reg-callsign" placeholder="Например: Слепой"></div>
+                <div class="auth-field"><label>ФИО</label><input id="reg-fullname" placeholder="Иванов И.И."></div>
+                <div class="auth-field"><label>КЛЮЧ ДОСТУПА</label><input type="password" id="reg-pass" placeholder="••••••"></div>
+                <div class="auth-field"><label>ГРУППИРОВКА</label>
+                    <select id="reg-faction">
+                        <option>Вольный Сталкер</option>
+                        <option>Человек Бармена</option>
+                        <option>Охрана Деревни</option>
+                        <option>Охрана Янова</option>
+                    </select>
+                </div>
+            </div>
+            <div class="auth-checkbox">
+                <input type="checkbox" id="reg-agree">
+                <span>Я принимаю <a style="text-decoration: underline; cursor: pointer;" onclick="document.getElementById('modal-agree').classList.add('open')">Условия сети Диггеров</a></span>
+            </div>
+            <button style="width: 100%; padding: 12px;" onclick="nextStep()">ДАЛЕЕ: БИОМЕТРИЯ (ЛИЦО)</button>
+        </div>
+
+        <div id="step-2" style="display: none;">
+            <div style="font-size: 10px; color: var(--txt-mut); margin-bottom: 10px;">БАЗА ДАННЫХ ЛИЦ (30 ВАРИАНТОВ):</div>
+            <div class="avatar-grid" id="avatar-grid"></div>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn-red" style="flex: 1;" onclick="prevStep()">НАЗАД</button>
+                <button style="flex: 2;" onclick="finishReg()">ВНЕСТИ В РЕЕСТР</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="screen-pda" class="screen">
+    <header>
+        <div style="font-weight: bold; letter-spacing: 2px;">СЕТЬ ДИГГЕРОВ // <span style="color:var(--term-amber)">ON-LINE</span></div>
+        <div id="clock">00:00:00</div>
+    </header>
+
+    <div class="pda-grid">
+        <div class="sidebar">
+            <div class="sidebar-sec">
+                <div class="st">ЛИЧНОЕ ДЕЛО</div>
+                <div class="prof-flex">
+                    <img id="ui-avatar" src="">
+                    <div>
+                        <div id="ui-callsign" style="font-size: 14px; font-weight: bold; color: #fff;">-</div>
+                        <div id="ui-faction" style="font-size: 10px; color: var(--txt-mut);">-</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="sidebar-sec">
+                <div class="st">СТАТИСТИКА</div>
+                <div style="font-size: 20px; font-weight: bold; margin-bottom: 15px; color: var(--term-g);" id="ui-rep">0 REP</div>
+                <div class="stat-line"><span>УСПЕШНО:</span><span id="ui-done">0</span></div>
+                <div class="stat-line"><span>ПРОВАЛОВ:</span><span id="ui-fail" style="color: var(--term-red);">0</span></div>
+            </div>
+
+            <div style="padding: 15px; margin-top: auto;">
+                <button class="btn-red" style="width: 100%;" onclick="logout()">ОТКЛЮЧИТЬ ПДА</button>
+            </div>
+        </div>
+
+        <div class="content-area">
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('map')">КАРТА СЕКТОРОВ</button>
+                <button class="tab-btn" onclick="switchTab('board')">БИРЖА КОНТРАКТОВ</button>
+                <button class="tab-btn" onclick="switchTab('active')">В ПРОЦЕССЕ</button>
+                <button class="tab-btn admin-only" onclick="switchTab('reports')" style="color:#c084fc;">[А] ОТЧЁТЫ</button>
+                <button class="tab-btn admin-only" onclick="switchTab('users')" style="color:#c084fc;">[А] СТАЛКЕРЫ</button>
+                <button class="tab-btn admin-only" onclick="switchTab('admin-panel')" style="color:#c084fc;">[А] УПРАВЛЕНИЕ</button>
+            </div>
+
+            <div id="tab-map" class="tab-content active">
+                <div style="padding: 10px 20px; font-size: 10px; background: var(--term-bg2); border-bottom: 1px solid var(--term-dim);">
+                    <span class="admin-only" style="color:#c084fc;">АДМИН: КЛИКНИТЕ ПО КАРТЕ, ЧТОБЫ СОЗДАТЬ ТАМ ЗАДАНИЕ.</span>
+                    <span id="user-map-hint">ИНСТРУКЦИЯ: Координаты целей обновляются автоматически.</span>
+                </div>
+                <div class="map-wrapper">
+                    <div class="map-container" id="map-area" onclick="handleMapClick(event)">
+                        <div class="map-grid-bg"></div>
+                        <div id="map-markers"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-board" class="tab-content"><div class="scroll-area" id="list-board"></div></div>
+            
+            <div id="tab-active" class="tab-content"><div class="scroll-area" id="list-active"></div></div>
+
+            <div id="tab-reports" class="tab-content admin-only"><div class="scroll-area" id="list-reports"></div></div>
+
+            <div id="tab-users" class="tab-content admin-only"><div class="scroll-area" id="list-users"></div></div>
+
+            <div id="tab-admin-panel" class="tab-content admin-only">
+                <div class="scroll-area">
+                    <div class="card" style="border-color: #c084fc; margin-bottom: 20px;">
+                        <h3 style="color: #c084fc; margin-bottom: 15px;">НАСТРОЙКА КАРТЫ (AOD DAYZ)</h3>
+                        <p style="font-size: 11px; color: var(--txt-mut); margin-bottom: 10px;">Вставьте прямую ссылку на картинку карты (URL). Она должна быть квадратной для точной работы сетки координат.</p>
+                        <div style="display: flex; gap: 10px;">
+                            <input id="custom-map-url" placeholder="https://..." style="flex: 1;">
+                            <button style="border-color: #c084fc; color: #c084fc;" onclick="saveMapUrl()">УСТАНОВИТЬ КАРТУ</button>
+                        </div>
+                    </div>
+
+                    <div class="card" style="border-color: var(--term-red);">
+                        <h3 style="color: var(--term-red); margin-bottom: 15px;">ОПАСНАЯ ЗОНА</h3>
+                        <button class="btn-red" onclick="clearAllData()">ПОЛНЫЙ СБРОС БАЗЫ (УДАЛИТЬ ВСЕХ СТАЛКЕРОВ И ЗАДАНИЯ)</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="modal-agree">
+    <div class="modal-box">
+        <h2 style="margin-bottom: 15px; border-bottom: 1px solid var(--term-dim); padding-bottom: 5px;">ДОГОВОР С ДИГГЕРАМИ</h2>
+        <div style="font-size: 12px; text-transform: none; color: var(--txt-mut); margin-bottom: 20px; line-height: 1.6;">
+            1. Исполнитель обязуется хранить в тайне передвижения Диггеров и их планы.<br>
+            2. Запрещена работа на враждебные группировки (слив информации, совместное передвижение). "Ренегаты", "Монолит".<br>
+            3. Репутация (REP) выдается <b>исключительно после проверки отчета Администратором</b>.<br>
+            <br>
+            <span style="color: var(--term-red);">Нарушение договора карается физическим устранением.</span>
+        </div>
+        <button style="width: 100%;" onclick="document.getElementById('modal-agree').classList.remove('open')">Я ПОДТВЕРЖДАЮ СОГЛАСИЕ</button>
+    </div>
+</div>
+
+<div class="modal" id="modal-create-contract">
+    <div class="modal-box" style="border-color: #c084fc;">
+        <h2 style="color: #c084fc; margin-bottom: 15px;">РАЗМЕСТИТЬ КОНТРАКТ НА КООРДИНАТАХ: <span id="cc-coords">X:0 Y:0</span></h2>
+        <input type="hidden" id="cc-x"><input type="hidden" id="cc-y">
+        
+        <label style="font-size:10px; color:var(--txt-mut);">НАЗВАНИЕ (ЦЕЛЬ)</label>
+        <input id="cc-title" style="width:100%; margin-bottom: 10px;">
+        
+        <label style="font-size:10px; color:var(--txt-mut);">ДЕТАЛИ ЗАДАНИЯ</label>
+        <textarea id="cc-desc" style="width:100%; height: 80px; margin-bottom: 10px; resize: none;"></textarea>
+        
+        <label style="font-size:10px; color:var(--txt-mut);">НАГРАДА (REP)</label>
+        <input id="cc-rep" type="number" style="width:100%; margin-bottom: 20px;">
+        
+        <div style="display: flex; gap: 10px;">
+            <button style="flex:1; border-color:var(--txt-mut); color:var(--txt-mut);" onclick="document.getElementById('modal-create-contract').classList.remove('open')">ОТМЕНА</button>
+            <button style="flex:2; border-color:#c084fc; color:#c084fc;" onclick="confirmCreateContract()">ДОБАВИТЬ НА КАРТУ</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast">СИСТЕМНОЕ УВЕДОМЛЕНИЕ</div>
+
+<script>
+// --- НАСТРОЙКИ ---
+const ADMIN_CREDENTIALS = { callsign: 'Кумыс', pass: '123' };
+const ADMIN_AVATAR = 'https://static.wikia.nocookie.net/stalker/images/6/69/CoP_portrait_Merc_2.png'; // Можно поменять на нужную картинку
+let curUser = null;
+let state = { callsign: '', fullname: '', faction: '', avatar: '', rep: 0, done: 0, fail: 0, activeC: [], isAdmin: false };
+
+const AVATAR_LIST = Array.from({length: 30}).map((_, i) => `https://i.pravatar.cc/150?u=stalker_face_${i + 50}`);
+
+// --- ИНИЦИАЛИЗАЦИЯ ---
+function init() {
+    document.getElementById('avatar-grid').innerHTML = AVATAR_LIST.map((src, i) => `
+        <label class="avatar-opt">
+            <input type="radio" name="av" value="${src}">
+            <img src="${src}" title="Лицо ${i+1}">
+        </label>
+    `).join('');
+
+    setInterval(() => document.getElementById('clock').textContent = new Date().toTimeString().slice(0,8), 1000);
+
+    const uid = localStorage.getItem('pda_uid');
+    if (uid) {
+        const saved = localStorage.getItem('pda_user_' + uid);
+        if (saved) {
+            curUser = uid;
+            state = JSON.parse(saved);
+            applyMapBg();
+            showPDA();
+            return;
+        }
+    }
+}
+
+// --- РЕГИСТРАЦИЯ ---
+function nextStep() {
+    if (!document.getElementById('reg-callsign').value.trim()) return showToast('Введите позывной', true);
+    if (!document.getElementById('reg-agree').checked) return showToast('Подтвердите согласие с правилами', true);
+    document.getElementById('step-1').style.display = 'none';
+    document.getElementById('step-2').style.display = 'block';
+}
+
+function prevStep() {
+    document.getElementById('step-2').style.display = 'none';
+    document.getElementById('step-1').style.display = 'block';
+}
+
+function finishReg() {
+    const callsign = document.getElementById('reg-callsign').value.trim();
+    const pass = document.getElementById('reg-pass').value.trim();
+    const selectedAv = document.querySelector('input[name="av"]:checked');
+    
+    if (!selectedAv) return showToast('Выберите биометрию (лицо)', true);
+
+    const isAdmin = (callsign === ADMIN_CREDENTIALS.callsign && pass === ADMIN_CREDENTIALS.pass);
+    
+    curUser = 'UID_' + Date.now();
+    state = {
+        callsign: callsign,
+        fullname: document.getElementById('reg-fullname').value.trim() || 'Неизвестный',
+        faction: document.getElementById('reg-faction').value,
+        avatar: isAdmin ? ADMIN_AVATAR : selectedAv.value,
+        rep: 0, done: 0, fail: 0, activeC: [],
+        isAdmin: isAdmin
+    };
+
+    localStorage.setItem('pda_uid', curUser);
+    
+    let allUsers = JSON.parse(localStorage.getItem('pda_all_users') || '[]');
+    allUsers.push({ uid: curUser, callsign: state.callsign, fullname: state.fullname, avatar: state.avatar, rep: 0, done: 0, fail: 0 });
+    localStorage.setItem('pda_all_users', JSON.stringify(allUsers));
+
+    saveState();
+    applyMapBg();
+    showPDA();
+}
+
+// --- СИСТЕМА ---
+function saveState() {
+    localStorage.setItem('pda_user_' + curUser, JSON.stringify(state));
+    
+    let allUsers = JSON.parse(localStorage.getItem('pda_all_users') || '[]');
+    let uIndex = allUsers.findIndex(u => u.uid === curUser);
+    if (uIndex > -1) {
+        allUsers[uIndex].rep = state.rep;
+        allUsers[uIndex].done = state.done;
+        allUsers[uIndex].fail = state.fail;
+        localStorage.setItem('pda_all_users', JSON.stringify(allUsers));
+    }
+}
+
+function showPDA() {
+    document.getElementById('screen-auth').classList.remove('active');
+    document.getElementById('screen-pda').classList.add('active');
+    if (state.isAdmin) document.body.classList.add('is-admin');
+    else document.getElementById('user-map-hint').style.display = 'inline';
+    updateUI();
+}
+
+function logout() {
+    localStorage.removeItem('pda_uid');
+    location.reload();
+}
+
+function showToast(msg, isError = false) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = `toast show ${isError ? 'error' : ''}`;
+    setTimeout(() => t.className = 'toast', 2500);
+}
+
+function switchTab(tabId) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    
+    // Ищем кнопку, которая активировала вкладку (по событию)
+    if(event && event.target.classList.contains('tab-btn')) {
+        event.target.classList.add('active');
+    }
+    
+    document.getElementById('tab-' + tabId).classList.add('active');
+    updateUI();
+}
+
+// --- КАРТА И АДМИНКА ---
+function applyMapBg() {
+    let mapUrl = localStorage.getItem('pda_map_url');
+    if (mapUrl) {
+        document.getElementById('map-area').style.backgroundImage = `url(${mapUrl})`;
+        document.getElementById('custom-map-url').value = mapUrl;
+    }
+}
+
+function saveMapUrl() {
+    const url = document.getElementById('custom-map-url').value.trim();
+    localStorage.setItem('pda_map_url', url);
+    applyMapBg();
+    showToast('Карта успешно обновлена');
+}
+
+function clearAllData() {
+    if(!confirm('ВНИМАНИЕ! Это удалит базу сталкеров, контракты и отчеты. Продолжить?')) return;
+    localStorage.removeItem('pda_all_users');
+    localStorage.removeItem('pda_contracts');
+    localStorage.removeItem('pda_pending');
+    showToast('База данных очищена', true);
+    updateUI();
+}
+
+// Клик по карте (только для админа)
+function handleMapClick(e) {
+    if (!state.isAdmin) return;
+    
+    const rect = e.target.getBoundingClientRect();
+    // Защита от клика по маркеру вместо самой карты
+    if(e.target.id !== 'map-area' && !e.target.classList.contains('map-grid-bg')) return; 
+
+    const x = Math.round(((e.clientX - rect.left) / rect.width) * 100);
+    const y = Math.round(((e.clientY - rect.top) / rect.height) * 100);
+
+    document.getElementById('cc-x').value = x;
+    document.getElementById('cc-y').value = y;
+    document.getElementById('cc-coords').textContent = `X:${x} Y:${y}`;
+    
+    document.getElementById('cc-title').value = '';
+    document.getElementById('cc-desc').value = '';
+    document.getElementById('cc-rep').value = '';
+
+    document.getElementById('modal-create-contract').classList.add('open');
+}
+
+function confirmCreateContract() {
+    const title = document.getElementById('cc-title').value.trim();
+    if (!title) return showToast('Название не может быть пустым', true);
+    
+    let contracts = JSON.parse(localStorage.getItem('pda_contracts') || '[]');
+    contracts.push({
+        id: 'C_' + Date.now(),
+        title: title,
+        desc: document.getElementById('cc-desc').value,
+        x: document.getElementById('cc-x').value,
+        y: document.getElementById('cc-y').value,
+        reward: parseInt(document.getElementById('cc-rep').value) || 0
+    });
+    localStorage.setItem('pda_contracts', JSON.stringify(contracts));
+    
+    document.getElementById('modal-create-contract').classList.remove('open');
+    showToast('Контракт добавлен на Карту');
+    updateUI();
+}
+
+// --- РЕНДЕР ИНТЕРФЕЙСА ---
+function updateUI() {
+    document.getElementById('ui-avatar').src = state.avatar;
+    document.getElementById('ui-callsign').textContent = state.callsign;
+    document.getElementById('ui-faction').textContent = state.faction;
+    document.getElementById('ui-rep').textContent = state.rep + ' REP';
+    document.getElementById('ui-done').textContent = state.done;
+    document.getElementById('ui-fail').textContent = state.fail;
+
+    let contracts = JSON.parse(localStorage.getItem('pda_contracts') || '[]');
+    
+    renderMap(contracts);
+    renderBoard(contracts);
+    renderActive();
+    
+    if (state.isAdmin) {
+        renderReports();
+        renderUsers();
+    }
+}
+
+function renderMap(contracts) {
+    const mapArea = document.getElementById('map-markers');
+    mapArea.innerHTML = '';
+    
+    contracts.forEach(c => {
+        if (state.activeC.some(a => a.id === c.id)) return; 
+        mapArea.innerHTML += `
+            <div class="map-marker" style="left: ${c.x}%; top: ${c.y}%;">
+                <div class="marker-dot admin"></div>
+                <div class="marker-label">${c.title}</div>
+            </div>
+        `;
+    });
+
+    state.activeC.forEach(c => {
+        mapArea.innerHTML += `
+            <div class="map-marker" style="left: ${c.x}%; top: ${c.y}%;">
+                <div class="marker-dot"></div>
+                <div class="marker-label" style="color:var(--term-amber)">${c.title}</div>
+            </div>
+        `;
+    });
+}
+
+function renderBoard(contracts) {
+    const list = document.getElementById('list-board');
+    if (!contracts.length) { list.innerHTML = '<div style="color:var(--txt-mut)">Нет доступных контрактов в базе.</div>'; return; }
+    
+    list.innerHTML = contracts.map(c => {
+        const isTaken = state.activeC.some(a => a.id === c.id);
+        if (isTaken) return '';
+        return `
+            <div class="card">
+                <div class="card-title">${c.title}</div>
+                <div class="card-desc">${c.desc}</div>
+                <div class="card-footer">
+                    <span>X:${c.x} Y:${c.y} | НАГРАДА: <span style="color:var(--term-g)">${c.reward} REP</span></span>
+                    <div style="display:flex; gap:10px;">
+                        ${state.isAdmin ? `<button class="btn-red" onclick="delContract('${c.id}')">УДАЛИТЬ</button>` : ''}
+                        <button onclick="takeContract('${c.id}')">ПРИНЯТЬ КОНТРАКТ</button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function takeContract(id) {
+    let contracts = JSON.parse(localStorage.getItem('pda_contracts') || '[]');
+    let c = contracts.find(x => x.id === id);
+    if (c) {
+        state.activeC.push(c);
+        saveState(); updateUI();
+        showToast('Контракт добавлен в буфер ПДА');
+    }
+}
+
+function delContract(id) {
+    let contracts = JSON.parse(localStorage.getItem('pda_contracts') || '[]');
+    contracts = contracts.filter(x => x.id !== id);
+    localStorage.setItem('pda_contracts', JSON.stringify(contracts));
+    updateUI();
+}
+
+function renderActive() {
+    const list = document.getElementById('list-active');
+    if (!state.activeC.length) { list.innerHTML = '<div style="color:var(--txt-mut)">У вас нет активных заданий. Возьмите их на Бирже.</div>'; return; }
+    
+    list.innerHTML = state.activeC.map(c => `
+        <div class="card" style="border-color: var(--term-amber)">
+            <div class="card-title" style="color: var(--term-amber)">${c.title}</div>
+            <div class="card-desc">${c.desc}</div>
+            <div class="card-footer">
+                <span>ОЖИДАЕМАЯ НАГРАДА: ${c.reward} REP</span>
+                <button class="btn-amber" onclick="sendReport('${c.id}')">ОТПРАВИТЬ ОТЧЕТ</button>
+            </div>
+        </div>
+    `).join('');
+}
+
+function sendReport(id) {
+    let c = state.activeC.find(x => x.id === id);
+    if (!c) return;
+
+    if (state.isAdmin) {
+        state.done++; state.rep += c.reward;
+        state.activeC = state.activeC.filter(x => x.id !== id);
+        showToast('АДМИН: Выполнено мгновенно');
+    } else {
+        let pending = JSON.parse(localStorage.getItem('pda_pending') || '[]');
+        pending.push({ repId: 'R_' + Date.now(), uid: curUser, callsign: state.callsign, contract: c });
+        localStorage.setItem('pda_pending', JSON.stringify(pending));
+        
+        state.activeC = state.activeC.filter(x => x.id !== id);
+        showToast('Пакет данных отправлен Администратору');
+    }
+    saveState(); updateUI();
+}
+
+// --- ОТЧЕТЫ И ПОЛЬЗОВАТЕЛИ (АДМИН) ---
+function renderReports() {
+    const list = document.getElementById('list-reports');
+    let pending = JSON.parse(localStorage.getItem('pda_pending') || '[]');
+    if (!pending.length) { list.innerHTML = '<div style="color:var(--txt-mut)">Новых отчетов от сталкеров нет.</div>'; return; }
+
+    list.innerHTML = pending.map(r => `
+        <div class="card" style="border-color:#c084fc;">
+            <div class="card-title" style="color:#c084fc;">РАПОРТ ОТ: ${r.callsign}</div>
+            <div class="card-desc">Цель: ${r.contract.title}<br>Заявленная награда: ${r.contract.reward} REP</div>
+            <div style="display:flex; gap:10px; margin-top:10px;">
+                <button style="flex:1; border-color:#c084fc; color:#c084fc;" onclick="processReport('${r.repId}', true)">ПОДТВЕРДИТЬ ВЫПОЛНЕНИЕ</button>
+                <button class="btn-red" style="flex:1;" onclick="processReport('${r.repId}', false)">ОТКЛОНИТЬ (ШТРАФ)</button>
+            </div>
+        </div>
+    `).join('');
+}
+
+function processReport(repId, isSuccess) {
+    let pending = JSON.parse(localStorage.getItem('pda_pending') || '[]');
+    let report = pending.find(x => x.repId === repId);
+    if (!report) return;
+
+    let uDataStr = localStorage.getItem('pda_user_' + report.uid);
+    if (uDataStr) {
+        let uData = JSON.parse(uDataStr);
+        if (isSuccess) {
+            uData.done++;
+            uData.rep += report.contract.reward;
+        } else {
+            uData.fail++;
+        }
+        localStorage.setItem('pda_user_' + report.uid, JSON.stringify(uData));
+    }
+
+    pending = pending.filter(x => x.repId !== repId);
+    localStorage.setItem('pda_pending', JSON.stringify(pending));
+    
+    let allUsers = JSON.parse(localStorage.getItem('pda_all_users') || '[]');
+    let uIndex = allUsers.findIndex(u => u.uid === report.uid);
+    if (uIndex > -1 && uDataStr) {
+        let uData = JSON.parse(localStorage.getItem('pda_user_' + report.uid));
+        allUsers[uIndex].rep = uData.rep;
+        allUsers[uIndex].done = uData.done;
+        allUsers[uIndex].fail = uData.fail;
+        localStorage.setItem('pda_all_users', JSON.stringify(allUsers));
+    }
+
+    showToast(isSuccess ? 'Отчет одобрен. Репутация начислена.' : 'Отчет отклонен.');
+    updateUI();
+}
+
+function renderUsers() {
+    const list = document.getElementById('list-users');
+    let allUsers = JSON.parse(localStorage.getItem('pda_all_users') || '[]');
+    
+    if(!allUsers.length) { list.innerHTML = 'База пуста.'; return; }
+
+    list.innerHTML = allUsers.map(u => `
+        <div class="user-row">
+            <img src="${u.avatar}">
+            <div style="flex:1;">
+                <div style="color:#fff; font-weight:bold; font-size:16px;">${u.callsign} <span style="font-size:10px; color:var(--txt-mut); font-weight:normal;">(${u.fullname})</span></div>
+                <div style="font-size:12px; margin-top:5px;">
+                    <span style="color:var(--term-g)">REP: ${u.rep}</span> | УСПЕХ: ${u.done} | <span style="color:var(--term-red)">ПРОВАЛ: ${u.fail}</span>
+                </div>
+            </div>
+            <button class="btn-red" style="padding: 6px 12px;" onclick="deleteUser('${u.uid}')">УДАЛИТЬ</button>
+        </div>
+    `).join('');
+}
+
+function deleteUser(uid) {
+    if(!confirm('Точно удалить сталкера из базы?')) return;
+    localStorage.removeItem('pda_user_' + uid);
+    let allUsers = JSON.parse(localStorage.getItem('pda_all_users') || '[]');
+    allUsers = allUsers.filter(u => u.uid !== uid);
+    localStorage.setItem('pda_all_users', JSON.stringify(allUsers));
+    
+    let pending = JSON.parse(localStorage.getItem('pda_pending') || '[]');
+    pending = pending.filter(p => p.uid !== uid);
+    localStorage.setItem('pda_pending', JSON.stringify(pending));
+    
+    updateUI();
+}
+
+init();
+</script>
+</body>
+</html>
